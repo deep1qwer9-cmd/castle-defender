@@ -108,17 +108,31 @@ const Platform = (() => {
     }
   }
 
+  // Never let a platform call block the game from booting: a bridge that never
+  // answers would leave the player on an endless loading screen.
+  function withTimeout(promise, ms, fallback) {
+    return Promise.race([
+      Promise.resolve(promise).then((v) => v).catch(() => fallback),
+      new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
+    ]);
+  }
+
   async function initVk() {
-    try {
-      await vkSend('VKWebAppInit');
-      vkReady = true;
-    } catch (e) {
-      vkReady = false;
-      console.warn('[VK] init failed:', e && e.message);
-    }
+    // Run handshake and save-restore in parallel: a dead bridge must not cost
+    // twice the timeout before the game can start.
+    const initP = withTimeout(vkSend('VKWebAppInit'), 2500, null);
+    const saveP = withTimeout(vkLoadSave(), 2500, null);
+
     // local copy first (instant), cloud second (authoritative if present)
     try { const d = JSON.parse(localStorage.getItem('cd_save') || '{}'); Object.assign(savedData, d); } catch (e) {}
-    const raw = await vkLoadSave();
+
+    const results = await Promise.all([initP, saveP]);
+    const initRes = results[0];
+    const raw = results[1];
+
+    vkReady = initRes !== null;
+    if (!vkReady) console.warn('[VK] VKWebAppInit did not answer in time');
+
     if (raw) {
       try { Object.assign(savedData, JSON.parse(raw)); } catch (e) {}
     }
@@ -140,7 +154,7 @@ const Platform = (() => {
         const dbg = /[?&]pokiDebug=1/.test((window.location && window.location.search) || '');
         PokiSDK.setDebug(dbg);
       }
-      await PokiSDK.init();
+      await withTimeout(PokiSDK.init(), 4000, null);
       pokiReady = true;
       // Tell Poki the loading screen can be dismissed
       if (typeof PokiSDK.gameLoadingFinished === 'function') PokiSDK.gameLoadingFinished();
