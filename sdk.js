@@ -117,10 +117,38 @@ const Platform = (() => {
     ]);
   }
 
+  // --- VK handshake, sent as early as physically possible -----------------
+  // VK keeps its own loading screen until the app sends VKWebAppInit. The bridge
+  // may be defined only after this file runs (it is loaded with `defer`), so we
+  // poll briefly for it and fire once.
+  let vkInitPromise = null;
+
+  function sendVkInit() {
+    if (vkInitPromise) return vkInitPromise;
+    const b = (typeof window !== 'undefined') ? window.vkBridge : null;
+    // do not cache a miss: the bridge may still be loading
+    if (!b || typeof b.send !== 'function') return Promise.resolve(null);
+    vkInitPromise = Promise.resolve()
+      .then(function () { return b.send('VKWebAppInit'); })
+      .catch(function () { return null; });
+    return vkInitPromise;
+  }
+
+  function vkEarlyInit(attempt) {
+    attempt = attempt || 0;
+    const b = (typeof window !== 'undefined') ? window.vkBridge : null;
+    if (b && typeof b.send === 'function') { sendVkInit(); return; }
+    if (attempt < 100) setTimeout(function () { vkEarlyInit(attempt + 1); }, 50);
+  }
+
+  // start polling immediately at script load
+  if (typeof window !== 'undefined') vkEarlyInit();
+
+
   async function initVk() {
     // Run handshake and save-restore in parallel: a dead bridge must not cost
     // twice the timeout before the game can start.
-    const initP = withTimeout(vkSend('VKWebAppInit'), 2500, null);
+    const initP = withTimeout(sendVkInit(), 2500, null);
     const saveP = withTimeout(vkLoadSave(), 2500, null);
 
     // local copy first (instant), cloud second (authoritative if present)
@@ -165,6 +193,23 @@ const Platform = (() => {
   }
 
   async function init() {
+    // Inside VK we are always framed. If the bridge script is still in flight,
+    // give it a moment — otherwise we would silently fall back to local mode and
+    // VK would never receive VKWebAppInit.
+    let framed = false;
+    try { framed = !!(window.parent && window.parent !== window); } catch (e) { framed = true; }
+    const hasBridge = () => !!(typeof window !== 'undefined' && window.vkBridge && typeof window.vkBridge.send === 'function');
+    if (!hasBridge() && framed) {
+      await withTimeout(new Promise((resolve) => {
+        const t0 = Date.now();
+        (function check() {
+          if (hasBridge()) return resolve(true);
+          if (Date.now() - t0 >= 1200) return resolve(false);
+          setTimeout(check, 50);
+        })();
+      }), 1400, false);
+    }
+
     platform = detectPlatform();
 
     if (platform === 'poki') {
