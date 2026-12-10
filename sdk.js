@@ -167,6 +167,13 @@ const Platform = (() => {
     if (platform === 'vk') {
       isMock = false;
       await initVk();
+      // The bridge script loads anywhere, but VKWebAppInit only succeeds inside VK.
+      // If it failed we are on a plain web page: drop to local mode so the UI
+      // doesn't offer ads and purchases that cannot work here.
+      if (!vkReady) {
+        platform = 'local';
+        isMock = true;
+      }
       try { localBoards = savedData.localBoards || {}; } catch (e) {}
       lang = (navigator.language || 'ru').startsWith('en') ? 'en' : 'ru';
       if (savedData.lang) lang = savedData.lang;
