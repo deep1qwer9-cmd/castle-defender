@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -19,31 +19,31 @@
       <div class="menu-stats">
         <div class="mstat">
           <span class="stat-line"><span class="ico" data-svg="gems"></span><span id="menu-gems">0</span></span>
-          <small id="cap-gems">РєСЂРёСЃС‚Р°Р»Р»С‹</small>
+          <small id="cap-gems">кристаллы</small>
         </div>
         <div class="mstat">
           <span class="stat-line" id="menu-gold"><span class="coin-icon"></span> 0</span>
-          <small id="cap-gold">Р·РѕР»РѕС‚Рѕ</small>
+          <small id="cap-gold">золото</small>
         </div>
         <div class="mstat">
           <span class="stat-line"><span class="ico" data-svg="trophy"></span><span id="menu-highscore">0</span></span>
-          <small id="cap-score">СЂРµРєРѕСЂРґ</small>
+          <small id="cap-score">рекорд</small>
         </div>
       </div>
 
       <div id="save-warning" class="save-warning hidden"></div>
 
       <div class="menu-buttons">
-        <button id="btn-play" class="menu-btn primary"><span class="ico" data-svg="play"></span><span class="label">РРіСЂР°С‚СЊ</span></button>
-        <button id="btn-daily-challenge" class="menu-btn"><span class="ico" data-svg="calendar"></span><span class="label">Р•Р¶РµРґРЅРµРІРЅС‹Р№ Р·Р°Р±РµРі</span></button>
-        <button id="btn-world-boss" class="menu-btn"><span class="ico" data-svg="boss"></span><span class="label">РњРёСЂРѕРІРѕР№ Р±РѕСЃСЃ</span></button>
-        <button id="btn-shop" class="menu-btn"><span class="ico" data-svg="cart"></span><span class="label">РњР°РіР°Р·РёРЅ</span></button>
-        <button id="btn-skins" class="menu-btn"><span class="ico" data-svg="palette"></span><span class="label">РЎРєРёРЅС‹</span></button>
-        <button id="btn-achievements" class="menu-btn"><span class="ico" data-svg="trophy"></span><span class="label">Р”РѕСЃС‚РёР¶РµРЅРёСЏ</span></button>
-        <button id="btn-daily-reward" class="menu-btn"><span class="ico" data-svg="gift"></span><span class="label">Р•Р¶РµРґРЅРµРІРЅР°СЏ РЅР°РіСЂР°РґР°</span></button>
-        <button id="btn-leaderboard" class="menu-btn"><span class="ico" data-svg="chart"></span><span class="label">Р›РёРґРµСЂС‹</span></button>
-        <button id="btn-settings" class="menu-btn"><span class="ico" data-svg="gear"></span><span class="label">РќР°СЃС‚СЂРѕР№РєРё</span></button>
-        <button id="btn-iap-store" class="menu-btn gem-btn"><span class="ico" data-svg="gems"></span><span class="label">РљСѓРїРёС‚СЊ РєСЂРёСЃС‚Р°Р»Р»С‹</span></button>
+        <button id="btn-play" class="menu-btn primary"><span class="ico" data-svg="play"></span><span class="label">Играть</span></button>
+        <button id="btn-daily-challenge" class="menu-btn"><span class="ico" data-svg="calendar"></span><span class="label">Ежедневный забег</span></button>
+        <button id="btn-world-boss" class="menu-btn"><span class="ico" data-svg="boss"></span><span class="label">Мировой босс</span></button>
+        <button id="btn-shop" class="menu-btn"><span class="ico" data-svg="cart"></span><span class="label">Магазин</span></button>
+        <button id="btn-skins" class="menu-btn"><span class="ico" data-svg="palette"></span><span class="label">Скины</span></button>
+        <button id="btn-achievements" class="menu-btn"><span class="ico" data-svg="trophy"></span><span class="label">Достижения</span></button>
+        <button id="btn-daily-reward" class="menu-btn"><span class="ico" data-svg="gift"></span><span class="label">Ежедневная награда</span></button>
+        <button id="btn-leaderboard" class="menu-btn"><span class="ico" data-svg="chart"></span><span class="label">Лидеры</span></button>
+        <button id="btn-settings" class="menu-btn"><span class="ico" data-svg="gear"></span><span class="label">Настройки</span></button>
+        <button id="btn-iap-store" class="menu-btn gem-btn"><span class="ico" data-svg="gems"></span><span class="label">Купить кристаллы</span></button>
       </div>
     </div>
   </div>
@@ -64,7 +64,7 @@
       <div id="bottom-bar">
         <div id="tower-select"></div>
         <div id="action-buttons">
-          <button id="btn-start-wave"><span class="ico" data-svg="play"></span><span class="label">РЎС‚Р°СЂС‚</span></button>
+          <button id="btn-start-wave"><span class="ico" data-svg="play"></span><span class="label">Старт</span></button>
           <button id="btn-speed" class="speed-btn"><span class="ico" data-svg="ff"></span><span id="speed-label">x1</span></button>
           <button id="btn-sound" class="sound-btn"><span class="ico" id="sound-ico" data-svg="sound"></span></button>
         </div>
@@ -78,11 +78,11 @@
   <!-- Pause -->
   <div id="screen-pause" class="screen overlay hidden">
     <div class="overlay-box">
-      <h2><span class="ico" data-svg="pause"></span> <span id="pause-title">РџР°СѓР·Р°</span></h2>
+      <h2><span class="ico" data-svg="pause"></span> <span id="pause-title">Пауза</span></h2>
       <div id="pause-stats" class="pause-stats"></div>
-      <button id="btn-resume" class="menu-btn primary"><span class="ico" data-svg="play"></span><span class="label">РџСЂРѕРґРѕР»Р¶РёС‚СЊ</span></button>
-      <button id="btn-restart" class="menu-btn"><span class="ico" data-svg="restart"></span><span class="label">Р—Р°РЅРѕРІРѕ</span></button>
-      <button id="btn-exit-menu" class="menu-btn danger"><span class="ico" data-svg="exit"></span><span class="label">Р’С‹С…РѕРґ РІ РјРµРЅСЋ</span></button>
+      <button id="btn-resume" class="menu-btn primary"><span class="ico" data-svg="play"></span><span class="label">Продолжить</span></button>
+      <button id="btn-restart" class="menu-btn"><span class="ico" data-svg="restart"></span><span class="label">Заново</span></button>
+      <button id="btn-exit-menu" class="menu-btn danger"><span class="ico" data-svg="exit"></span><span class="label">Выход в меню</span></button>
     </div>
   </div>
 
@@ -99,4 +99,3 @@
 <script src="./game.js?v=5"></script>
 </body>
 </html>
-
