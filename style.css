@@ -1,0 +1,96 @@
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0a1a;font-family:'Segoe UI',system-ui,sans-serif;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#game-container{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center;background:#0a0a1a}
+.screen{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;justify-content:center;align-items:center;z-index:10}
+.screen.hidden{display:none!important}
+.overlay{z-index:50;background:rgba(0,0,0,0.85)}
+.overlay-box{background:linear-gradient(135deg,#1a1a3a,#0a0a2a);border:3px solid #ffd700;border-radius:20px;padding:24px;text-align:center;color:#fff;max-width:92vw;max-height:88vh;box-shadow:0 0 40px rgba(255,215,0,0.2)}
+.overlay-box.scrollable{overflow-y:auto;min-width:280px}
+.overlay-box h1{font-size:26px;margin-bottom:8px;color:#ffd700}
+.overlay-box h2{font-size:20px;margin:8px 0;color:#ffd700}
+.overlay-box h3{font-size:16px;margin:6px 0;color:#ffd700}
+.overlay-box p{font-size:14px;margin:4px 0;color:#ccc}
+
+/* Main Menu */
+.menu-bg{position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(180deg,#0a0a2a 0%,#1a0a2a 50%,#0a1a2a 100%);z-index:-1}
+.menu-content{text-align:center;padding:16px 20px;max-width:400px;width:100%;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.game-title{font-size:32px;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,0.4);margin-bottom:4px}
+.subtitle{color:#aaa;font-size:14px;margin-bottom:12px}
+.menu-stats{display:flex;justify-content:center;gap:18px;margin:10px 0;font-size:14px;color:#ddd;flex-wrap:wrap}
+.mstat{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:72px}
+.mstat small{font-size:9px;color:#7a7a92;letter-spacing:.4px;text-transform:uppercase}
+.mstat>span{display:flex;align-items:center;gap:4px;font-weight:600}
+.menu-buttons{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.menu-btn{display:block;width:100%;padding:12px 16px;border-radius:16px;border:2px solid #4a4a6a;background:linear-gradient(135deg,#1a1a3a,#0a0a2a);color:#fff;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.15s;text-align:left}
+.menu-btn:hover,.menu-btn:active{border-color:#ffd700;box-shadow:0 0 12px rgba(255,215,0,0.2);transform:translateY(-1px)}
+.menu-btn.primary{background:linear-gradient(135deg,#4a8a2a,#2a5a1a);border-color:#5a9a3a;font-size:17px;text-align:center}
+.menu-btn.primary:hover{box-shadow:0 0 20px rgba(100,200,50,0.3)}
+.menu-btn.danger{border-color:#8a3a3a;background:linear-gradient(135deg,#4a1a1a,#2a0a0a)}
+.menu-btn.gem-btn{border-color:#9c27b0;background:linear-gradient(135deg,#3a1a4a,#2a0a3a);color:#e0a0ff}
+.menu-btn.hidden{display:none!important}
+.pause-stats{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:12px;color:#bbb;background:rgba(255,255,255,.04);border-radius:10px;padding:8px;margin:8px 0 12px}
+.pause-stats b{color:#ffd700}
+
+.save-warning{background:rgba(255,180,0,.12);border:1px solid rgba(255,180,0,.5);color:#ffcc66;border-radius:10px;padding:8px 10px;font-size:11px;line-height:1.35;margin:8px 0;text-align:left}
+.save-warning.hidden{display:none}
+
+.shop-item{display:flex;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.04);border-radius:10px;margin:6px 0;text-align:left}
+.shop-item .info{flex:1}
+.shop-item .cost{font-size:12px;color:#ffd700}
+.buy-btn{padding:6px 14px;border-radius:12px;border:1px solid #ffd700;background:#2a2a1a;color:#ffd700;cursor:pointer;font-size:12px;font-weight:600}.buy-btn:hover{background:#4a4a2a}
+
+/* Game UI */
+#screen-game{flex-direction:column;justify-content:flex-start}
+#game-canvas{display:block;border-radius:4px;flex-shrink:0}
+#game-ui{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#game-ui>*{pointer-events:auto}
+#top-bar{display:flex;justify-content:space-around;align-items:center;padding:8px 12px;background:linear-gradient(180deg,rgba(0,0,0,0.85) 0%,rgba(0,0,0,0.4) 70%,transparent 100%);color:#fff;font-size:14px;font-weight:bold;text-shadow:1px 1px 2px rgba(0,0,0,0.8);flex-wrap:wrap;gap:4px}
+.bar-btn{background:none;border:1px solid rgba(255,255,255,0.3);border-radius:8px;color:#fff;padding:4px 10px;font-size:16px;cursor:pointer}
+.bar-stat{display:flex;align-items:center;gap:4px;min-width:50px;justify-content:center;font-size:13px}
+.ico{display:inline-flex;align-items:center;justify-content:center;width:1.1em;height:1.1em;vertical-align:-0.18em;flex:0 0 auto}
+.ico svg{width:100%;height:100%;display:block}
+.ico-wrap{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 auto}
+.ico-wrap .ico{width:24px;height:24px}
+h2 .ico,h3 .ico{width:1em;height:1em;vertical-align:-0.12em;margin-right:2px}
+.buy-btn .ico{width:1em;height:1em;vertical-align:-0.15em}
+
+.menu-btn .ico{width:1.05em;height:1.05em;vertical-align:-0.16em;margin-right:4px}
+
+.coin-icon{display:inline-block;flex:0 0 auto;width:14px;height:14px;vertical-align:-2px;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23FFD54A'/%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23B8860B' stroke-width='2'/%3E%3Ccircle cx='12' cy='12' r='5.2' fill='none' stroke='%23C89A12' stroke-width='1.8'/%3E%3Cpath d='M8.6 9.2A4.6 4.6 0 0 1 13.4 7' stroke='%23FFF6C2' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size:100% 100%;background-repeat:no-repeat}
+
+.tower-icon{display:flex;align-items:center;justify-content:center;height:22px}
+.tower-icon svg{width:22px;height:22px;display:block}
+#bottom-bar{display:flex;flex-direction:column;gap:6px;padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(0,0,0,0.85) 0%,rgba(0,0,0,0.5) 70%,transparent 100%)}
+#tower-select{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.tower-btn{display:flex;flex-direction:column;align-items:center;padding:5px 8px;background:linear-gradient(135deg,#2a2a4a,#1a1a3a);border:2px solid #3a3a5a;border-radius:10px;color:#fff;cursor:pointer;font-size:10px;min-width:50px;transition:all 0.15s}
+.tower-btn:hover,.tower-btn:active,.tower-btn.selected{border-color:#ffd700;box-shadow:0 0 10px rgba(255,215,0,0.3)}
+.tower-btn.selected{background:linear-gradient(135deg,#4a3a1a,#3a2a0a)}
+.tower-btn.disabled{opacity:0.35;pointer-events:none}
+.tower-icon{font-size:18px;line-height:1}
+.tower-cost{font-size:9px;color:#ffd700}
+#action-buttons{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+#action-buttons button{padding:8px 14px;border-radius:20px;border:2px solid #4a4a6a;background:linear-gradient(135deg,#2a2a4a,#1a1a3a);color:#fff;font-size:12px;font-weight:bold;cursor:pointer}
+#btn-start-wave{background:linear-gradient(135deg,#4a8a2a,#2a6a1a)!important;border-color:#5a9a3a!important;font-size:14px!important;padding:10px 20px!important}
+#btn-start-wave:disabled{opacity:0.4;pointer-events:none}
+#btn-speed{min-width:55px}
+#btn-sound{min-width:40px}
+
+#tower-info{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#1a1a3a,#0a0a2a);border:2px solid #ffd700;border-radius:16px;padding:14px;text-align:center;color:#fff;z-index:100;min-width:170px;box-shadow:0 8px 32px rgba(0,0,0,0.6)}
+#tower-info.hidden{display:none}
+#tower-info button{display:block;width:100%;margin:4px 0;padding:8px;border-radius:10px;border:2px solid #4a4a6a;background:linear-gradient(135deg,#2a2a4a,#1a1a3a);color:#fff;font-size:12px;cursor:pointer}
+
+#combo-display{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;font-weight:bold;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,0.8);pointer-events:none;animation:combo-pop 0.6s ease-out forwards}
+#combo-display.hidden{display:none}
+@keyframes combo-pop{0%{transform:translate(-50%,-50%) scale(0.5);opacity:1}50%{transform:translate(-50%,-50%) scale(1.3);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+@keyframes fadeInOut{0%{opacity:0;transform:translateX(-50%) translateY(-10px)}20%{opacity:1;transform:translateX(-50%) translateY(0)}80%{opacity:1}100%{opacity:0}}
+
+@media(max-width:480px){
+  .game-title{font-size:24px}
+  .menu-btn{padding:10px 12px;font-size:13px}
+  .overlay-box{padding:16px}
+  #top-bar{font-size:11px;padding:4px 6px}
+  .tower-btn{padding:4px 5px;min-width:42px;font-size:9px}
+  .tower-icon{font-size:15px}
+}

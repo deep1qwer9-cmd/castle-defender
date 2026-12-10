@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Castle Defender</title>
+<link rel="stylesheet" href="./style.css?v=5">
+</head>
+<body>
+<div id="game-container">
+
+  <!-- Main Menu -->
+  <div id="screen-main-menu" class="screen">
+    <div class="menu-bg"></div>
+    <div class="menu-content">
+      <h1 class="game-title"><span class="ico" data-svg="crown"></span> Castle Defender</h1>
+      <p class="subtitle">Tower Defense</p>
+
+      <div class="menu-stats">
+        <div class="mstat">
+          <span class="stat-line"><span class="ico" data-svg="gems"></span><span id="menu-gems">0</span></span>
+          <small id="cap-gems">кристаллы</small>
+        </div>
+        <div class="mstat">
+          <span class="stat-line" id="menu-gold"><span class="coin-icon"></span> 0</span>
+          <small id="cap-gold">золото</small>
+        </div>
+        <div class="mstat">
+          <span class="stat-line"><span class="ico" data-svg="trophy"></span><span id="menu-highscore">0</span></span>
+          <small id="cap-score">рекорд</small>
+        </div>
+      </div>
+
+      <div id="save-warning" class="save-warning hidden"></div>
+
+      <div class="menu-buttons">
+        <button id="btn-play" class="menu-btn primary"><span class="ico" data-svg="play"></span><span class="label">Играть</span></button>
+        <button id="btn-daily-challenge" class="menu-btn"><span class="ico" data-svg="calendar"></span><span class="label">Ежедневный забег</span></button>
+        <button id="btn-world-boss" class="menu-btn"><span class="ico" data-svg="boss"></span><span class="label">Мировой босс</span></button>
+        <button id="btn-shop" class="menu-btn"><span class="ico" data-svg="cart"></span><span class="label">Магазин</span></button>
+        <button id="btn-skins" class="menu-btn"><span class="ico" data-svg="palette"></span><span class="label">Скины</span></button>
+        <button id="btn-achievements" class="menu-btn"><span class="ico" data-svg="trophy"></span><span class="label">Достижения</span></button>
+        <button id="btn-daily-reward" class="menu-btn"><span class="ico" data-svg="gift"></span><span class="label">Ежедневная награда</span></button>
+        <button id="btn-leaderboard" class="menu-btn"><span class="ico" data-svg="chart"></span><span class="label">Лидеры</span></button>
+        <button id="btn-settings" class="menu-btn"><span class="ico" data-svg="gear"></span><span class="label">Настройки</span></button>
+        <button id="btn-iap-store" class="menu-btn gem-btn"><span class="ico" data-svg="gems"></span><span class="label">Купить кристаллы</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game -->
+  <div id="screen-game" class="screen hidden">
+    <canvas id="game-canvas"></canvas>
+    <div id="game-ui">
+      <div id="top-bar">
+        <button id="btn-pause" class="bar-btn"><span class="ico" data-svg="pause"></span></button>
+        <div class="bar-stat"><span class="ico" data-svg="heart"></span><span id="lives">20</span></div>
+        <div class="bar-stat"><span class="coin-icon"></span><span id="gold">200</span></div>
+        <div class="bar-stat"><span class="ico" data-svg="wave"></span><span id="wave">0</span></div>
+        <div class="bar-stat"><span class="ico" data-svg="star"></span><span id="score">0</span></div>
+        <div class="bar-stat"><span class="ico" data-svg="gems"></span><span id="gems-display">0</span></div>
+      </div>
+
+      <div id="bottom-bar">
+        <div id="tower-select"></div>
+        <div id="action-buttons">
+          <button id="btn-start-wave"><span class="ico" data-svg="play"></span><span class="label">Старт</span></button>
+          <button id="btn-speed" class="speed-btn"><span class="ico" data-svg="ff"></span><span id="speed-label">x1</span></button>
+          <button id="btn-sound" class="sound-btn"><span class="ico" id="sound-ico" data-svg="sound"></span></button>
+        </div>
+      </div>
+
+      <div id="tower-info" class="hidden"></div>
+      <div id="combo-display" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="screen-pause" class="screen overlay hidden">
+    <div class="overlay-box">
+      <h2><span class="ico" data-svg="pause"></span> <span id="pause-title">Пауза</span></h2>
+      <div id="pause-stats" class="pause-stats"></div>
+      <button id="btn-resume" class="menu-btn primary"><span class="ico" data-svg="play"></span><span class="label">Продолжить</span></button>
+      <button id="btn-restart" class="menu-btn"><span class="ico" data-svg="restart"></span><span class="label">Заново</span></button>
+      <button id="btn-exit-menu" class="menu-btn danger"><span class="ico" data-svg="exit"></span><span class="label">Выход в меню</span></button>
+    </div>
+  </div>
+
+  <!-- Universal overlay -->
+  <div id="screen-overlay" class="screen overlay hidden">
+    <div id="overlay-content" class="overlay-box scrollable"></div>
+  </div>
+
+</div>
+<script src="https://unpkg.com/@vkontakte/vk-bridge@2.15.12/dist/index.umd.js" onerror="window.__vkBridgeFailed=true"></script>
+<script src="./sdk.js?v=5"></script>
+<script src="./audio.js?v=5"></script>
+<script src="./content.js?v=5"></script>
+<script src="./game.js?v=5"></script>
+</body>
+</html>
