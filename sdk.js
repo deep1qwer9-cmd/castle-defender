@@ -129,7 +129,19 @@ const Platform = (() => {
     // do not cache a miss: the bridge may still be loading
     if (!b || typeof b.send !== 'function') return Promise.resolve(null);
     vkInitPromise = Promise.resolve()
-      .then(function () { return b.send('VKWebAppInit'); })
+      .then(function () {
+        // VK docs: send VKWebAppInit with an empty params object, before anything else
+        try {
+          if (typeof b.subscribe === 'function') {
+            b.subscribe(function (e) {
+              try {
+                if (e && e.detail) console.log('[VK event]', e.detail.type, e.detail.data);
+              } catch (err) {}
+            });
+          }
+        } catch (err) {}
+        return b.send('VKWebAppInit', {});
+      })
       .catch(function () { return null; });
     return vkInitPromise;
   }
