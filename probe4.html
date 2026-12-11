@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROBE 4</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1b2f;color:#cfe;font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+  .box{min-height:100%;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:20px}
+  .big{font-size:clamp(22px,6vw,44px);font-weight:800}
+  .ok{color:#5dff9b}.bad{color:#ff6b6b}.wait{color:#ffd54a}
+  .row{font:13px/1.6 ui-monospace,Consolas,monospace;color:#8fb8d8;word-break:break-all;max-width:92vw}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="big wait" id="s">PROBE4 START</div>
+  <div class="row" id="r1">bridge: —</div>
+  <div class="row" id="r2">init: —</div>
+</div>
+
+<!-- THE BRIDGE — this is what probe3 was missing -->
+<script src="./vk-bridge.js"></script>
+<script>
+  function L() {
+    console.log.apply(console, ['[PROBE4]'].concat(Array.prototype.slice.call(arguments)));
+  }
+  function $(id) { return document.getElementById(id); }
+
+  L('inline script running');
+  $('r1').textContent = 'bridge: ' + (typeof window.vkBridge);
+  L('typeof vkBridge =', typeof window.vkBridge);
+
+  var sent = false;
+
+  function tryInit(tag) {
+    var t = typeof window.vkBridge;
+    L('tryInit(' + tag + ') bridge=' + t);
+    if (t !== 'object' || !window.vkBridge || typeof window.vkBridge.send !== 'function') {
+      $('r2').textContent = 'init: bridge not ready (' + t + ')';
+      return;
+    }
+    if (sent) return;
+    sent = true;
+    $('r2').textContent = 'init: sending…';
+    $('s').textContent = 'SENDING VKWebAppInit';
+
+    try {
+      var p = window.vkBridge.send('VKWebAppInit');
+      L('send returned', typeof p);
+      if (p && typeof p.then === 'function') {
+        p.then(function (res) {
+          L('RESOLVED', JSON.stringify(res));
+          $('r2').textContent = 'init: OK ' + JSON.stringify(res || {});
+          $('s').textContent = 'VKWebAppInit OK';
+          $('s').className = 'big ok';
+        }).catch(function (e) {
+          L('REJECTED', e && e.message ? e.message : String(e));
+          $('r2').textContent = 'init: REJECTED ' + (e && e.message ? e.message : e);
+          $('s').textContent = 'VKWebAppInit REJECTED';
+          $('s').className = 'big bad';
+        });
+      }
+    } catch (e) {
+      L('THREW', e && e.message ? e.message : String(e));
+      $('s').textContent = 'SEND THREW';
+      $('s').className = 'big bad';
+    }
+  }
+
+  tryInit('immediate');
+  document.addEventListener('DOMContentLoaded', function () { L('DOMContentLoaded'); tryInit('domready'); });
+  window.addEventListener('load', function () { L('load'); tryInit('load'); });
+  setTimeout(function () { tryInit('t+300'); }, 300);
+  setTimeout(function () { tryInit('t+1500'); }, 1500);
+</script>
+</body>
+</html>
