@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROBE 3</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1b2f;color:#cfe;font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+  .box{min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:clamp(20px,6vw,40px);font-weight:800}
+</style>
+</head>
+<body>
+<div class="box" id="s">PROBE3 START</div>
+
+<script>
+  // log everything — this is what we will read in the console
+  function L() {
+    var a = Array.prototype.slice.call(arguments);
+    console.log.apply(console, ['[PROBE3]'].concat(a));
+  }
+
+  L('script running');
+  document.getElementById('s').textContent = 'PROBE3 RUNNING';
+
+  L('typeof vkBridge =', typeof window.vkBridge);
+  L('framed =', window.parent !== window, '| host =', location.host);
+  L('href =', location.href.slice(0, 120));
+
+  var sent = false;
+
+  function tryInit() {
+    if (sent) return;
+    if (typeof window.vkBridge !== 'object' || !window.vkBridge || typeof window.vkBridge.send !== 'function') {
+      L('bridge NOT ready yet');
+      return;
+    }
+    sent = true;
+    L('bridge ready, sending VKWebAppInit');
+    document.getElementById('s').textContent = 'SENDING INIT';
+
+    try {
+      var p = window.vkBridge.send('VKWebAppInit');
+      L('send() returned', typeof p, p && p.constructor && p.constructor.name);
+      if (p && typeof p.then === 'function') {
+        p.then(function (res) {
+          L('VKWebAppInit RESOLVED', JSON.stringify(res));
+          document.getElementById('s').textContent = 'INIT OK';
+        }).catch(function (e) {
+          L('VKWebAppInit REJECTED', e && e.message ? e.message : String(e));
+          document.getElementById('s').textContent = 'INIT FAILED';
+        });
+      }
+    } catch (e) {
+      L('send() THREW', e && e.message ? e.message : String(e));
+      document.getElementById('s').textContent = 'SEND THREW';
+    }
+  }
+
+  tryInit();
+  window.addEventListener('load', tryInit);
+  var n = 0;
+  var t = setInterval(function () {
+    n++;
+    if (n <= 10) L('tick ' + n + ' | bridge=' + (typeof window.vkBridge));
+    tryInit();
+    if (n >= 10) clearInterval(t);
+  }, 400);
+
+  // also report when the page is fully loaded
+  window.addEventListener('load', function () { L('window load event fired'); });
+  document.addEventListener('DOMContentLoaded', function () { L('DOMContentLoaded fired'); });
+</script>
+</body>
+</html>
