@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROBE 2</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1b2f;color:#cfe;font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+  .box{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
+  .big{font-size:clamp(24px,7vw,52px);font-weight:800}
+  .row{font:13px/1.6 ui-monospace,Consolas,monospace;color:#8fb8d8;word-break:break-all;max-width:92vw}
+  .ok{color:#5dff9b}.bad{color:#ff6b6b}.wait{color:#ffd54a}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="big wait" id="status">ЖДУ VK BRIDGE…</div>
+  <div class="row" id="l1">bridge: —</div>
+  <div class="row" id="l2">init: —</div>
+  <div class="row" id="l3">tries: 0</div>
+  <div class="row" id="l4"></div>
+</div>
+
+<!-- bridge first, exactly like in the game -->
+<script src="./vk-bridge.js" onerror="document.getElementById('l1').textContent='bridge: SCRIPT FAILED'"></script>
+<script>
+  var statusEl = document.getElementById('status');
+  var l1 = document.getElementById('l1'), l2 = document.getElementById('l2'),
+      l3 = document.getElementById('l3'), l4 = document.getElementById('l4');
+  var tries = 0, sent = false;
+
+  l1.textContent = 'bridge: ' + (typeof window.vkBridge);
+  l4.textContent = 'framed: ' + (window.parent !== window) +
+                   ' | host: ' + location.host;
+
+  function attempt() {
+    tries++;
+    l3.textContent = 'tries: ' + tries;
+
+    if (!window.vkBridge || typeof window.vkBridge.send !== 'function') {
+      l2.textContent = 'init: bridge not ready';
+      if (tries < 40) setTimeout(attempt, 250);
+      else {
+        statusEl.textContent = 'BRIDGE НЕ ЗАГРУЗИЛСЯ';
+        statusEl.className = 'big bad';
+      }
+      return;
+    }
+
+    if (sent) return;
+    sent = true;
+    l2.textContent = 'init: отправляю VKWebAppInit…';
+
+    try {
+      window.vkBridge.send('VKWebAppInit').then(function (res) {
+        l2.textContent = 'init: OK ' + JSON.stringify(res || {});
+        statusEl.textContent = 'VKWebAppInit ОТВЕТИЛ';
+        statusEl.className = 'big ok';
+      }).catch(function (e) {
+        l2.textContent = 'init: ERROR ' + (e && e.message ? e.message : e);
+        statusEl.textContent = 'VK ОТВЕРГ INIT';
+        statusEl.className = 'big bad';
+      });
+    } catch (e) {
+      l2.textContent = 'init: THROW ' + (e && e.message ? e.message : e);
+      statusEl.textContent = 'ОШИБКА ВЫЗОВА';
+      statusEl.className = 'big bad';
+    }
+  }
+
+  // первая попытка сразу, дальше — по таймеру
+  attempt();
+  window.addEventListener('load', attempt);
+  setTimeout(attempt, 1000);
+  setTimeout(attempt, 3000);
+</script>
+</body>
+</html>
