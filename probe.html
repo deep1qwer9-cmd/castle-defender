@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROBE</title>
+<style>
+  html,body{margin:0;height:100%;background:#12203a;color:#9ef;font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+  .box{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+  .big{font-size:clamp(28px,8vw,64px);font-weight:800;letter-spacing:.04em}
+  .small{font-size:14px;color:#7fa6c9;max-width:520px;line-height:1.5}
+  .ok{color:#5dff9b}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="big ok">PROBE OK</div>
+  <div class="small">
+    Если ты видишь этот экран внутри VK — значит VK успешно загружает страницу
+    с твоего хостинга. Проблема в самой игре, а не в настройках приложения.
+  </div>
+  <div class="small" id="info"></div>
+</div>
+<script>
+  // minimal diagnostics, no game code at all
+  document.getElementById('info').textContent =
+    'framed: ' + (window.parent !== window) +
+    ' | vkBridge: ' + (typeof window.vkBridge) +
+    ' | ua: ' + navigator.userAgent.slice(0, 60);
+</script>
+</body>
+</html>
