@@ -1608,6 +1608,12 @@ function restoreRun() {
   toast(ic('play') + ' ' + (YandexSDK.getLang() === 'ru' ? 'Забег восстановлен' : 'Run restored'));
 }
 
+function lockMsg() {
+  return YandexSDK.getLang() === 'ru'
+    ? 'Покупки недоступны, пока идёт забег'
+    : 'Purchases are locked while a run is active';
+}
+
 // purchases are locked while a run is in progress or can be resumed
 function purchasesLocked() {
   return (S.running && !S.finished) || hasSavedRun();
@@ -1908,7 +1914,10 @@ function updateMenuStats() {
 
   setLabel('btn-play', T('play'));
   setLabel('btn-continue', ru ? 'Продолжить' : 'Continue');
-  $('btn-continue').classList.toggle('hidden', !hasSavedRun());
+  const canContinue = hasSavedRun();
+  $('btn-continue').classList.toggle('hidden', !canContinue);
+  $('btn-continue').classList.toggle('primary', canContinue);
+  $('btn-play').classList.toggle('primary', !canContinue);
   setLabel('btn-daily-challenge', T('dailyChallenge'));
   setLabel('btn-world-boss', T('worldBoss'));
   setLabel('btn-shop', T('shop'));
@@ -1993,6 +2002,7 @@ function showShop() {
 }
 
 function buyShop(id) {
+  if (purchasesLocked()) { toast(ic('lock') + ' ' + lockMsg()); return; }
   const it = GameContent.SHOP_ITEMS.find((s) => s.id === id);
   const lv = meta.shopLevels[id] || 0;
   if (!it || lv >= it.maxLevel) return;
@@ -2031,6 +2041,7 @@ function showSkins() {
   });
   overlayContent.querySelectorAll('[data-skin-buy]').forEach((b) => {
     b.onclick = () => {
+      if (purchasesLocked()) { toast(ic('lock') + ' ' + lockMsg()); return; }
       const sk = GameContent.SKINS.find((s) => s.id === b.dataset.skinBuy);
       if (!sk) return;
       if (sk.premium) {
@@ -2456,7 +2467,7 @@ function loop(ts) {
 
   // Safety net: autosave every 5 seconds of play
   S.autosaveT = (S.autosaveT || 0) + S.dt;
-  if (S.autosaveT >= 5) { S.autosaveT = 0; persist(); }
+  if (S.autosaveT >= 5) { S.autosaveT = 0; persist(); saveRunSnapshot(); }
 
   updateSpawns(S.dt);
   updateWorldBoss(S.dt);
