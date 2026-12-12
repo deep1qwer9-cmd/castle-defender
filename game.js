@@ -485,6 +485,7 @@ function damageEnemy(e, amount, dmgType, opts) {
 
   e.hp -= dmg;
   e.hitFlash = 0.12;
+  if (S.mode === 'worldboss' && e.isWorldBoss) S.bossDamage += dmg;
 
   if (e.def.enrageThreshold && !e.enraged && e.hp > 0 && e.hp / e.maxHp <= e.def.enrageThreshold) {
     e.enraged = true;
@@ -523,7 +524,11 @@ function killEnemy(e) {
     S.shake = Math.max(S.shake, 0.7);
     burst(e.x, e.y, '#ffd700', 26);
     AudioEngine.sfxExplosion();
-    if (S.mode === 'worldboss') S.bossDamage += e.maxHp;
+      if (S.mode === 'worldboss' && e.isWorldBoss) {
+      S.bossDamage += e.maxHp;
+      endWorldBoss(true);
+      return;
+    }
   } else {
     burst(e.x, e.y, e.color, 6);
     AudioEngine.sfxHit();
@@ -582,7 +587,7 @@ function waveDef(n) {
 }
 
 function startWave() {
-  if (S.waveActive || S.finished) return;
+  if (S.waveActive || S.finished || S.mode === 'worldboss') return;
   S.wave++;
   S.waveActive = true;
   S.spawnQueue = [];
@@ -855,9 +860,16 @@ function updateEnemies(dt) {
 function reachEnd(e) {
   e.alive = false;
   S.enemiesAlive--;
-  S.lives--;
   S.combo = 0; S.comboTimer = 0;
   S.shake = Math.max(S.shake, 0.25);
+
+  // World boss: the moment it walks past the castle the attempt is over
+  if (e.isWorldBoss) {
+    endWorldBoss(false);
+    return;
+  }
+
+  S.lives--;
   if (S.lives <= 0) { S.lives = 0; gameOver(); }
   updateHUD();
 }
@@ -1024,81 +1036,413 @@ function render() {
   if (!S.tutorialShown) drawTutorial();
 
   ctx.restore();
+
+  // World boss health bar — drawn outside the shake transform so it stays readable
+  if (S.mode === 'worldboss' && S.worldBoss && S.worldBoss.alive && S.bossMaxHp > 0) {
+    drawWorldBossBar();
+  }
 }
+
+function drawWorldBossBar() {
+  const ru = YandexSDK.getLang() === 'ru';
+  const boss = S.worldBoss;
+  const ratio = Math.max(0, Math.min(1, boss.hp / S.bossMaxHp));
+  const w = Math.min(canvas.width * 0.86, 620);
+  const x = (canvas.width - w) / 2;
+  const y = 44;
+  const h = 16;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.62)';
+  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.fillRect(x, y, w, h);
+
+  const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+  grad.addColorStop(0, '#ff5252');
+  grad.addColorStop(1, '#b71c1c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w * ratio, h);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, w, h);
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 11px system-ui,sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    (ru ? 'МИРОВОЙ БОСС' : 'WORLD BOSS') + '  ' + Math.floor(boss.hp) + ' / ' + S.bossMaxHp,
+    canvas.width / 2, y - 6
+  );
+
+  const dmg = Math.floor(S.bossDamage);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffd54a';
+  ctx.font = 'bold 12px system-ui,sans-serif';
+  ctx.fillText((ru ? 'Урон: ' : 'Damage: ') + dmg, x + w, y + h + 14);
+}
+
+// ---------- shape helpers ----------
+function rr(x, y, w, h, rad) {
+  const r2 = Math.min(rad, Math.abs(w) / 2, Math.abs(h) / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r2, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r2);
+  ctx.arcTo(x + w, y + h, x, y + h, r2);
+  ctx.arcTo(x, y + h, x, y, r2);
+  ctx.arcTo(x, y, x + w, y, r2);
+  ctx.closePath();
+}
+
+function poly(points) {
+  ctx.beginPath();
+  points.forEach((p, i) => { if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
+  ctx.closePath();
+}
+
+function starPath(spikes, outer, inner, rot) {
+  const pts = [];
+  for (let i = 0; i < spikes * 2; i++) {
+    const rr2 = i % 2 ? inner : outer;
+    const a = (i / (spikes * 2)) * Math.PI * 2 + (rot || 0);
+    pts.push([Math.cos(a) * rr2, Math.sin(a) * rr2]);
+  }
+  poly(pts);
+}
+
+// ==================== TOWERS: unique silhouette per type ====================
+function towerBase(r, towerColor) {
+  ctx.fillStyle = 'rgba(20,24,32,0.92)';
+  ctx.beginPath(); ctx.ellipse(0, r * 0.30, r * 0.92, r * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = towerColor;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+function tArcher(r, st, a) {
+  towerBase(r, st.color);
+  ctx.fillStyle = '#2c4620';
+  for (let i = 0; i < 7; i++) {
+    const ang = (i / 7) * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(Math.cos(ang) * r * 0.5, Math.sin(ang) * r * 0.5, r * 0.12, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.save(); ctx.rotate(a);
+  ctx.strokeStyle = '#e9d9a6'; ctx.lineWidth = Math.max(2, r * 0.11);
+  ctx.beginPath(); ctx.arc(r * 0.2, 0, r * 0.44, -1.15, 1.15); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(r * 0.38, -r * 0.4); ctx.lineTo(r * 0.38, r * 0.4); ctx.stroke();
+  ctx.restore();
+}
+
+function tMage(r, st, a) {
+  towerBase(r, '#33244d');
+  ctx.save(); ctx.globalAlpha = 0.32; ctx.fillStyle = st.color;
+  ctx.beginPath(); ctx.arc(0, -r * 0.14, r * 0.64, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.fillStyle = st.color;
+  poly([[0, -r * 0.88], [r * 0.33, -r * 0.16], [0, r * 0.4], [-r * 0.33, -r * 0.16]]); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
+  const ph = (S.time * 1.7) % (Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(Math.cos(ph) * r * 0.52, -r * 0.14 + Math.sin(ph) * r * 0.2, Math.max(1.4, r * 0.08), 0, Math.PI * 2); ctx.fill();
+}
+
+function tCannon(r, st, a) {
+  ctx.fillStyle = '#34343d';
+  ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.62, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-r * 0.62, r * 0.1, r * 1.24, r * 0.3);
+  ctx.fillStyle = st.color;
+  ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.44, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.rotate(a);
+  ctx.fillStyle = '#20222a';
+  rr(-r * 0.05, -r * 0.21, r * 1.0, r * 0.42, r * 0.16); ctx.fill();
+  ctx.fillStyle = st.color;
+  rr(-r * 0.05, -r * 0.13, r * 0.86, r * 0.26, r * 0.1); ctx.fill();
+  ctx.fillStyle = '#0d0f14';
+  ctx.beginPath(); ctx.arc(r * 0.95, 0, r * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function tIce(r, st, a) {
+  towerBase(r, '#123642');
+  const shards = [[0, -0.38, 1.0], [-0.4, -0.02, 0.62], [0.4, 0.0, 0.66]];
+  shards.forEach(([dx, dy, sc]) => {
+    const cx = dx * r, cy = dy * r, s2 = r * sc * 0.46;
+    ctx.fillStyle = st.color;
+    poly([[cx, cy - s2 * 1.55], [cx + s2 * 0.66, cy - s2 * 0.1], [cx, cy + s2 * 1.15], [cx - s2 * 0.66, cy - s2 * 0.1]]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(235,255,255,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+  });
+  ctx.strokeStyle = 'rgba(160,240,255,0.5)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(0, -r * 0.1, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+}
+
+function tTesla(r, st, a) {
+  towerBase(r, '#26262c');
+  ctx.fillStyle = '#4c4c56';
+  ctx.fillRect(-r * 0.09, -r * 0.42, r * 0.18, r * 0.72);
+  ctx.strokeStyle = st.color; ctx.lineWidth = Math.max(1.6, r * 0.085);
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.42 - i * r * 0.13, r * 0.33 - i * r * 0.05, r * 0.1, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ffeaa0';
+  ctx.beginPath(); ctx.arc(0, -r * 0.8, r * 0.15, 0, Math.PI * 2); ctx.fill();
+  const ph = (S.time * 6) % 1;
+  ctx.strokeStyle = 'rgba(255,240,150,' + (0.85 - ph * 0.85).toFixed(2) + ')';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 3; i++) {
+    const ang = (S.time * 3 + i * 2.1) % (Math.PI * 2);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.8);
+    ctx.lineTo(Math.cos(ang) * r * 0.5, -r * 0.8 + Math.sin(ang) * r * 0.3);
+    ctx.stroke();
+  }
+}
+
+function tPoison(r, st, a) {
+  ctx.fillStyle = '#2b2f22';
+  ctx.beginPath(); ctx.arc(0, r * 0.08, r * 0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a5140'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = st.color;
+  ctx.beginPath(); ctx.ellipse(0, r * 0.02, r * 0.5, r * 0.21, 0, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 3; i++) {
+    const ph = (S.time * 0.9 + i * 0.33) % 1;
+    ctx.globalAlpha = Math.max(0, 0.9 - ph);
+    ctx.fillStyle = '#d6ff8a';
+    const bx = Math.sin((S.time + i * 1.7) * 2.2) * r * 0.28;
+    ctx.beginPath(); ctx.arc(bx, r * 0.02 - ph * r * 0.55, r * 0.075, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function tSniper(r, st, a) {
+  towerBase(r, '#2f353b');
+  ctx.fillStyle = st.color;
+  rr(-r * 0.25, -r * 0.78, r * 0.5, r * 0.95, r * 0.1); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#20262b';
+  ctx.beginPath(); ctx.arc(0, -r * 0.36, r * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(120,220,255,0.8)';
+  ctx.beginPath(); ctx.arc(0, -r * 0.36, r * 0.06, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.rotate(a);
+  ctx.fillStyle = '#2a3036';
+  ctx.fillRect(0, -r * 0.055, r * 1.18, r * 0.11);
+  ctx.restore();
+}
+
+const TOWER_PAINTERS = {
+  archer: tArcher, mage: tMage, cannon: tCannon,
+  ice: tIce, tesla: tTesla, poison: tPoison, sniper: tSniper,
+};
 
 function drawTower(t) {
   const st = stats(t);
-  const base = S.cellSize * 0.3;
+  const r = S.cellSize * 0.36;
+  const a = (typeof t.angle === 'number') ? t.angle : -Math.PI / 2;
 
-  // contact shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillStyle = 'rgba(0,0,0,0.30)';
   ctx.beginPath();
-  ctx.ellipse(t.x, t.y + base * 0.72, base * 0.95, base * 0.40, 0, 0, Math.PI * 2);
+  ctx.ellipse(t.x, t.y + r * 0.5, r * 0.95, r * 0.36, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = st.color;
-  ctx.beginPath(); ctx.arc(t.x, t.y, base, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.save();
+  ctx.translate(t.x, t.y);
+  const painter = TOWER_PAINTERS[t.type];
+  if (painter) painter(r, st, a);
+  else towerBase(r, st.color);
+  ctx.restore();
 
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(t.x, t.y);
-  ctx.lineTo(t.x + Math.cos(t.angle) * base * 1.5, t.y + Math.sin(t.angle) * base * 1.5);
-  ctx.stroke();
-
+  // level pips
   for (let i = 0; i <= t.level; i++) {
-    const a = (i / (t.level + 1)) * Math.PI * 2 - Math.PI / 2;
+    const ang = (i / (t.level + 1)) * Math.PI * 2 - Math.PI / 2;
     ctx.fillStyle = '#ffd700';
     ctx.beginPath();
-    ctx.arc(t.x + Math.cos(a) * base * 1.55, t.y + Math.sin(a) * base * 1.55, Math.max(1.4, S.cellSize * 0.045), 0, Math.PI * 2);
+    ctx.arc(t.x + Math.cos(ang) * r * 1.22, t.y + Math.sin(ang) * r * 1.22,
+      Math.max(1.4, S.cellSize * 0.045), 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
+// ==================== ENEMIES: shape per archetype ====================
+function eBlob(s, col) {
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(0, 0, s, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath(); ctx.arc(-s * 0.32, -s * 0.12, s * 0.17, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.32, -s * 0.12, s * 0.17, 0, Math.PI * 2); ctx.fill();
+}
+
+function eSpiky(s, col) {
+  const spin = S.time * 4;
+  ctx.fillStyle = col;
+  starPath(7, s * 1.18, s * 0.62, spin);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#2a0f00';
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.28, 0, Math.PI * 2); ctx.fill();
+}
+
+function eSquare(s, col) {
+  ctx.fillStyle = col;
+  rr(-s * 0.9, -s * 0.9, s * 1.8, s * 1.8, s * 0.28); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  rr(-s * 0.55, -s * 0.55, s * 1.1, s * 0.3, s * 0.12); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath(); ctx.arc(-s * 0.3, s * 0.1, s * 0.14, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.3, s * 0.1, s * 0.14, 0, Math.PI * 2); ctx.fill();
+}
+
+function eGhost(s, col) {
+  const wob = Math.sin(S.time * 5) * s * 0.14;
+  ctx.save();
+  ctx.globalAlpha = 0.78;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.15, s * 0.85, Math.PI, 0);
+  ctx.lineTo(s * 0.85, s * 0.55 + wob);
+  for (let i = 0; i < 3; i++) {
+    ctx.quadraticCurveTo(s * (0.5 - i * 0.56), s * 0.95 - wob, s * (0.28 - i * 0.56), s * 0.55 + wob);
+  }
+  ctx.lineTo(-s * 0.85, s * 0.55 + wob);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = 'rgba(20,30,40,0.85)';
+  ctx.beginPath(); ctx.arc(-s * 0.26, -s * 0.2, s * 0.16, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.26, -s * 0.2, s * 0.16, 0, Math.PI * 2); ctx.fill();
+}
+
+function ePentagon(s, col) {
+  ctx.fillStyle = col;
+  const pts = [];
+  for (let i = 0; i < 5; i++) {
+    const ang = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+    pts.push([Math.cos(ang) * s, Math.sin(ang) * s]);
+  }
+  poly(pts); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+  const ph = S.time * 2.4;
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  for (let i = 0; i < 3; i++) {
+    const ang = ph + i * (Math.PI * 2 / 3);
+    ctx.beginPath();
+    ctx.arc(Math.cos(ang) * s * 1.35, Math.sin(ang) * s * 1.35, Math.max(1, s * 0.14), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function eBat(s, col) {
+  const flap = Math.sin(S.time * 9) * s * 0.22;
+  ctx.fillStyle = col;
+  poly([[-s * 1.5, -s * 0.55 + flap], [-s * 0.45, -s * 0.15], [-s * 0.45, s * 0.55], [-s * 1.5, s * 0.15]]);
+  ctx.fill();
+  poly([[s * 1.5, -s * 0.55 + flap], [s * 0.45, -s * 0.15], [s * 0.45, s * 0.55], [s * 1.5, s * 0.15]]);
+  ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.62, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#ff5252';
+  ctx.beginPath(); ctx.arc(-s * 0.22, -s * 0.05, s * 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.22, -s * 0.05, s * 0.12, 0, Math.PI * 2); ctx.fill();
+}
+
+function eCrown(s, col) {
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(0, s * 0.15, s * 0.85, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffd54a';
+  poly([[-s * 0.7, -s * 0.3], [-s * 0.7, -s * 0.95], [-s * 0.2, -s * 0.5], [0, -s * 1.15],
+        [s * 0.2, -s * 0.5], [s * 0.7, -s * 0.95], [s * 0.7, -s * 0.3]]);
+  ctx.fill();
+  ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath(); ctx.arc(-s * 0.28, s * 0.15, s * 0.14, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.28, s * 0.15, s * 0.14, 0, Math.PI * 2); ctx.fill();
+}
+
+function eBolt(s, col) {
+  ctx.fillStyle = col;
+  poly([[s * 0.25, -s * 1.15], [-s * 0.75, s * 0.1], [-s * 0.05, s * 0.1],
+        [-s * 0.3, s * 1.15], [s * 0.8, -s * 0.15], [s * 0.05, -s * 0.15]]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1.4; ctx.stroke();
+}
+
+function eSkull(s, col) {
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(0, -s * 0.1, s * 0.9, 0, Math.PI * 2); ctx.fill();
+  rr(-s * 0.42, s * 0.45, s * 0.84, s * 0.5, s * 0.14); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = '#12060a';
+  ctx.beginPath(); ctx.arc(-s * 0.34, -s * 0.15, s * 0.24, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.34, -s * 0.15, s * 0.24, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-s * 0.1, s * 0.1, s * 0.2, s * 0.2);
+  ctx.fillStyle = '#ffd54a';
+  poly([[-s * 0.8, -s * 0.75], [-s * 0.45, -s * 0.95], [-s * 0.3, -s * 0.55]]); ctx.fill();
+  poly([[s * 0.8, -s * 0.75], [s * 0.45, -s * 0.95], [s * 0.3, -s * 0.55]]); ctx.fill();
+}
+
 function drawEnemy(e) {
   const s = e.size;
+  const flash = e.hitFlash > 0;
+  const col = flash ? '#ffffff' : e.color;
 
-  // contact shadow
   ctx.fillStyle = 'rgba(0,0,0,0.26)';
   ctx.beginPath();
   ctx.ellipse(e.x, e.y + s * 0.75, s * 0.9, s * 0.38, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
-  ctx.beginPath(); ctx.arc(e.x, e.y, s, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.save();
+  ctx.translate(e.x, e.y);
+
+  const t = e.type;
+  if (t === 'grunt' || t === 'healer' || t === 'splitter' || t === 'mini_splitter') eBlob(s, col);
+  else if (t === 'runner' || t === 'imp' || t === 'berserker') eSpiky(s, col);
+  else if (t === 'tank' || t === 'shielded') eSquare(s, col);
+  else if (t === 'ghost') eGhost(s, col);
+  else if (t === 'summoner') ePentagon(s, col);
+  else if (t === 'vampire') eBat(s, col);
+  else if (t === 'boss') eCrown(s, col);
+  else if (t === 'fast_boss') eBolt(s, col);
+  else if (t === 'mega_boss') eSkull(s, col);
+  else eBlob(s, col);
+
+  ctx.restore();
 
   if (e.def.isBoss) {
     ctx.save();
-    ctx.shadowColor = e.color; ctx.shadowBlur = 14;
+    ctx.shadowColor = e.color; ctx.shadowBlur = 16;
     ctx.strokeStyle = e.color; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(e.x, e.y, s + 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(e.x, e.y, s + 3, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
   if (e.shield > 0) {
     ctx.strokeStyle = '#88ccff'; ctx.lineWidth = 2;
     ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.arc(e.x, e.y, s + 3.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(e.x, e.y, s + 4, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
   }
   if (e.slowT > 0) {
     ctx.strokeStyle = 'rgba(120,220,255,.85)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(e.x, e.y, s + 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(e.x, e.y, s + 6, 0, Math.PI * 2); ctx.stroke();
   }
   if (e.poisonT > 0) {
-    ctx.fillStyle = 'rgba(120,255,80,.35)';
+    ctx.fillStyle = 'rgba(120,255,80,.28)';
     ctx.beginPath(); ctx.arc(e.x, e.y, s + 2, 0, Math.PI * 2); ctx.fill();
   }
   if (e.enraged) {
     ctx.strokeStyle = '#ff2020'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(e.x, e.y, s + 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(e.x, e.y, s + 8, 0, Math.PI * 2); ctx.stroke();
   }
 
   if (e.hp < e.maxHp || e.def.isBoss) {
-    const bw = Math.max(18, s * 2.2), bh = 4, by = e.y - s - 9;
-    const r = Math.max(0, e.hp / e.maxHp);
+    const bw = Math.max(18, s * 2.2), bh = 4, by = e.y - s - 10;
+    const r2 = Math.max(0, e.hp / e.maxHp);
     ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(e.x - bw / 2, by, bw, bh);
-    ctx.fillStyle = r > 0.5 ? '#4CAF50' : r > 0.25 ? '#FFC107' : '#F44336';
-    ctx.fillRect(e.x - bw / 2, by, bw * r, bh);
+    ctx.fillStyle = r2 > 0.5 ? '#4CAF50' : r2 > 0.25 ? '#FFC107' : '#F44336';
+    ctx.fillRect(e.x - bw / 2, by, bw * r2, bh);
     if (e.maxShield > 0 && e.shield > 0) {
       ctx.fillStyle = '#88ccff';
       ctx.fillRect(e.x - bw / 2, by - 3, bw * (e.shield / e.maxShield), 3);
@@ -1191,12 +1535,91 @@ function updateHUD() {
   refreshTowerBar();
 }
 
+// ============ RUN SNAPSHOT (continue after leaving) ============
+const RUN_KEY = 'cd_run';
+
+function saveRunSnapshot() {
+  if (!S.running || S.finished) return;
+  if (S.mode === 'worldboss') return; // short attempt, nothing to resume
+  try {
+    const snap = {
+      v: 1,
+      mode: S.mode,
+      wave: S.wave,
+      gold: S.gold,
+      lives: S.lives,
+      maxLives: S.maxLives,
+      score: S.score,
+      runKills: S.runKills,
+      runGoldEarned: S.runGoldEarned,
+      maxCombo: S.maxCombo,
+      bossDamage: S.bossDamage,
+      dailySeed: S.dailySeed,
+      towers: S.towers.map((t) => ({ type: t.type, col: t.col, row: t.row, level: t.level })),
+      ts: Date.now(),
+    };
+    localStorage.setItem(RUN_KEY, JSON.stringify(snap));
+  } catch (e) {}
+}
+
+function loadRunSnapshot() {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    if (!raw) return null;
+    const snap = JSON.parse(raw);
+    if (!snap || snap.v !== 1 || !Array.isArray(snap.towers)) return null;
+    if (Date.now() - (snap.ts || 0) > 7 * 86400000) { localStorage.removeItem(RUN_KEY); return null; }
+    return snap;
+  } catch (e) { return null; }
+}
+
+function clearRunSnapshot() {
+  try { localStorage.removeItem(RUN_KEY); } catch (e) {}
+}
+
+function hasSavedRun() { return !!loadRunSnapshot(); }
+
+function restoreRun() {
+  const snap = loadRunSnapshot();
+  if (!snap) { toast(ic('close') + ' ' + (YandexSDK.getLang() === 'ru' ? 'Сохранение не найдено' : 'No saved run')); return; }
+
+  startRun(snap.mode, true);
+  S.wave = snap.wave;
+  S.gold = snap.gold;
+  S.lives = snap.lives;
+  S.maxLives = snap.maxLives || snap.lives;
+  S.score = snap.score;
+  S.runKills = snap.runKills || 0;
+  S.runGoldEarned = snap.runGoldEarned || 0;
+  S.maxCombo = snap.maxCombo || 0;
+  S.bossDamage = snap.bossDamage || 0;
+
+  S.towers = snap.towers.map((t2) => ({
+    id: Date.now() + Math.random(),
+    type: t2.type, col: t2.col, row: t2.row, level: t2.level || 0,
+    timer: 0, angle: -Math.PI / 2, target: null,
+    x: S.offX + t2.col * S.cellSize + S.cellSize / 2,
+    y: S.offY + t2.row * S.cellSize + S.cellSize / 2,
+  }));
+
+  clearRunSnapshot();
+  updateHUD();
+  updateWavePreview();
+  toast(ic('play') + ' ' + (YandexSDK.getLang() === 'ru' ? 'Забег восстановлен' : 'Run restored'));
+}
+
+// purchases are locked while a run is in progress or can be resumed
+function purchasesLocked() {
+  return (S.running && !S.finished) || hasSavedRun();
+}
+
 // ============ GAME FLOW ============
-function startRun(mode) {
+function startRun(mode, isRestore) {
   const seed = mode === 'daily' ? dailySeedForToday() : Math.floor(Math.random() * 1e9);
   S.mode = mode || 'normal';
   S.dailySeed = seed;
   S.gold = 250 + shopBonus('startGold');
+  if (S.mode === 'worldboss') S.gold = 700 + shopBonus('startGold');
   S.lives = 20 + shopBonus('startLives') + (meta.pendingLives || 0);
   if (meta.pendingLives) { meta.pendingLives = 0; }
   S.goldBoost = !!meta.goldBoostRun;
@@ -1215,6 +1638,9 @@ function startRun(mode) {
   S.shake = 0; S.shakeX = 0; S.shakeY = 0;
   S.runGoldEarned = 0; S.runKills = 0; S.bossDamage = 0;
   S.wonThisRun = false;
+  S.worldBoss = null;
+  S.bossMaxHp = 0;
+  S.bossSpawnTimer = 0;
   S.lastTime = 0;
   S.tutorialShown = false; S.tutorialTimer = 0;
   S.dailyMods = mode === 'daily' ? dailyModsForToday() : [];
@@ -1237,6 +1663,86 @@ function startRun(mode) {
   if (mode === 'worldboss') {
     toast(ic('boss') + ' ' + (YandexSDK.getLang() === 'ru' ? 'Мировой босс!' : 'World Boss!'));
   }
+
+  if (S.mode === 'worldboss') startWorldBoss();
+}
+
+// ============ WORLD BOSS ============
+// One colossal boss walks the path. He cannot be stopped by lives: the moment he
+// reaches the castle the attempt ends, and the only metric that matters is damage.
+function startWorldBoss() {
+  const mult = 2 + Math.min(6, Math.floor(meta.maxWaveReached / 6));
+  spawnEnemy('mega_boss', mult, false);
+  const boss = S.enemies[S.enemies.length - 1];
+  if (!boss) return;
+
+  boss.isWorldBoss = true;
+  boss.speed = boss.baseSpeed * 1.15;      // ~70 seconds to cross the map
+  boss.gold = 0;
+  S.worldBoss = boss;
+  S.bossMaxHp = boss.maxHp;
+  S.bossSpawnTimer = 6;
+  S.waveActive = false;
+
+  addText(YandexSDK.getLang() === 'ru' ? 'МИРОВОЙ БОСС' : 'WORLD BOSS',
+    canvas.width / 2, S.offY + S.cellSize * 5, '#ff5252', 22, 2.2);
+}
+
+// adds keep the pressure on while the boss walks
+function updateWorldBoss(dt) {
+  if (S.mode !== 'worldboss' || !S.worldBoss || !S.worldBoss.alive) return;
+
+  S.bossSpawnTimer -= dt * S.speed;
+  if (S.bossSpawnTimer <= 0) {
+    S.bossSpawnTimer = 5;
+    const k = Math.min(6, 3 + Math.floor(S.bossDamage / 4000));
+    for (let i = 0; i < k; i++) {
+      spawnEnemy(i % 2 ? 'runner' : 'imp', 1 + S.bossDamage / 8000, true);
+    }
+    for (let i = S.enemies.length - k; i < S.enemies.length; i++) {
+      if (S.enemies[i]) S.enemies[i].gold = 14;
+    }
+    addText('+' + k, S.worldBoss.x, S.worldBoss.y - S.worldBoss.size - 18, '#ff8a80', 12);
+  }
+}
+
+// ends the attempt and reports the damage dealt
+function endWorldBoss(killed) {
+  if (S.finished) return;
+  clearRunSnapshot();
+  S.worldBoss = null;
+  S.enemies = [];
+  S.enemiesAlive = 0;
+  S.waveActive = false;
+
+  const dmg = Math.floor(S.bossDamage);
+  meta.worldBossDamage += dmg;
+  if (dmg > (meta.worldBossBest || 0)) meta.worldBossBest = dmg;
+  applyWorldBossDamage(dmg);
+  YandexSDK.submitScore('castleDefenderWorldBoss', dmg);
+  persist(true);
+
+  S.finished = true;
+  S.running = false;
+  AudioEngine.sfxGameOver();
+  AudioEngine.stopMusic();
+  YandexSDK.gameplayStop();
+
+  const L = (ru, en) => YandexSDK.getLang() === 'ru' ? ru : en;
+  openOverlay(
+    '<h1>' + (killed ? ic('crown') : ic('skull')) + ' ' +
+      (killed ? L('Босс повержен!', 'Boss slain!') : L('Босс дошёл до замка', 'Boss reached the castle')) + '</h1>' +
+    '<p style="font-size:30px;color:#ffd54a;margin:10px 0"><b>' + dmg + '</b></p>' +
+    '<p>' + L('Урона нанесено', 'Damage dealt') + '</p>' +
+    '<p style="color:#aaa;margin-top:8px">' + L('Личный рекорд', 'Personal best') + ': <b>' + (meta.worldBossBest || dmg) + '</b></p>' +
+    '<p style="color:#aaa">' + L('Всего по боссу', 'Total damage') + ': <b>' + meta.worldBossDamage + '</b></p>' +
+    '<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">' +
+    '<button id="wb-again" class="menu-btn primary">' + ic('restart') + ' ' + L('Ещё раз', 'Again') + '</button>' +
+    '<button id="wb-menu" class="menu-btn">' + ic('exit') + ' ' + L('В меню', 'Menu') + '</button>' +
+    '</div>'
+  );
+  $('wb-again').onclick = () => startRun('worldboss');
+  $('wb-menu').onclick = () => { closeOverlay(); showMenu(); };
 }
 
 function dailySeedForToday() {
@@ -1271,6 +1777,7 @@ function dailyModText() {
 
 function gameOver() {
   if (S.finished) return;
+  clearRunSnapshot();
   S.finished = true;
   S.running = false;
   S.waveActive = false;
@@ -1348,6 +1855,7 @@ function reviveRun() {
 function pauseGame() {
   if (!S.running || S.finished) return;
   S.paused = true;
+  saveRunSnapshot();
   persist(true);            // flush before the player can walk away
   AudioEngine.stopMusic();
   YandexSDK.gameplayStop();
@@ -1375,6 +1883,7 @@ function resumeGame() {
 
 // ============ MAIN MENU ============
 function showMenu() {
+  if (S.running && !S.finished) saveRunSnapshot();
   S.running = false;
   S.paused = false;
   S.finished = false;
@@ -1398,6 +1907,8 @@ function updateMenuStats() {
   $('cap-score').textContent = ru ? 'рекорд' : 'best';
 
   setLabel('btn-play', T('play'));
+  setLabel('btn-continue', ru ? 'Продолжить' : 'Continue');
+  $('btn-continue').classList.toggle('hidden', !hasSavedRun());
   setLabel('btn-daily-challenge', T('dailyChallenge'));
   setLabel('btn-world-boss', T('worldBoss'));
   setLabel('btn-shop', T('shop'));
@@ -1749,6 +2260,16 @@ function showIAPStore() {
   let h = '<h2>' + ic('gems') + ' ' + T('iapStore') + '</h2>';
   h += '<p style="font-size:12px;color:#aaa">' + L('Кристаллы', 'Crystals') + ': <b>' + meta.gems + '</b></p>';
 
+  if (purchasesLocked()) {
+    h += '<div class="save-warning" style="margin:10px 0">' +
+      L('Покупки недоступны, пока идёт забег. Завершите его или начните новый.',
+        'Purchases are locked while a run is active. Finish it or start a new one.') + '</div>';
+    h += '<button id="close-ov" class="menu-btn" style="margin-top:12px">' + T('back') + '</button>';
+    openOverlay(h);
+    $('close-ov').onclick = closeOverlay;
+    return;
+  }
+
   // Rewarded-ad crystal faucet: free gems on a cooldown
   const nowTs = Date.now();
   const freeWait = Math.max(0, (meta.lastFreeGems || 0) + FREE_GEMS_COOLDOWN - nowTs);
@@ -1938,6 +2459,7 @@ function loop(ts) {
   if (S.autosaveT >= 5) { S.autosaveT = 0; persist(); }
 
   updateSpawns(S.dt);
+  updateWorldBoss(S.dt);
   updateTowers(S.dt);
   updateProjectiles(S.dt);
   updateEnemies(S.dt);
@@ -1950,6 +2472,7 @@ function loop(ts) {
 // ============ BOOT ============
 function bindUI() {
   $('btn-play').onclick = () => { AudioEngine.sfxClick(); startRun('normal'); };
+  $('btn-continue').onclick = () => { AudioEngine.sfxClick(); restoreRun(); };
   $('btn-daily-challenge').onclick = () => { AudioEngine.sfxClick(); startRun('daily'); };
   $('btn-world-boss').onclick = () => { AudioEngine.sfxClick(); showWorldBoss(); };
   $('btn-shop').onclick = () => { AudioEngine.sfxClick(); showShop(); };
@@ -1984,6 +2507,7 @@ function bindUI() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (S.screen === 'game' && S.running && !S.finished) pauseGame();
+      if (S.running && !S.finished) saveRunSnapshot();
       persist(true);              // flush pending save before the tab may be frozen
       AudioEngine.stopMusic();
     } else if (!meta.soundOff && S.screen !== 'pause') {
