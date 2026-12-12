@@ -176,6 +176,14 @@ const Platform = (() => {
     if (raw) {
       try { Object.assign(savedData, JSON.parse(raw)); } catch (e) {}
     }
+
+    // warm up the ad cache so the first rewarded call is instant
+    if (vkReady) {
+      Promise.resolve().then(function () {
+        vkCheckAds('reward');
+        vkCheckAds('interstitial');
+      }).catch(function () {});
+    }
   }
 
   async function vkShowAd(format) {
@@ -186,6 +194,26 @@ const Platform = (() => {
       console.warn('[VK] ad failed:', e && e.message);
       return false;
     }
+  }
+
+  // VK asks reward-enabled apps to confirm ad stock exists before offering a
+  // rewarded button (VKWebAppCheckNativeAds).
+  const vkAds = { reward: null, interstitial: null };
+
+  async function vkCheckAds(format) {
+    try {
+      const res = await vkSend('VKWebAppCheckNativeAds', { ad_format: format });
+      vkAds[format] = !!(res && res.result);
+      return vkAds[format];
+    } catch (e) {
+      vkAds[format] = false;
+      return false;
+    }
+  }
+
+  function isRewardedAvailable() {
+    if (platform === 'vk') return vkAds.reward !== false; // unknown = optimistically true
+    return true;
   }
 
   async function initPoki() {
@@ -230,8 +258,8 @@ const Platform = (() => {
       // Poki gives no player storage or leaderboards — we keep local saves
       try { const d = JSON.parse(localStorage.getItem('cd_save') || '{}'); Object.assign(savedData, d); } catch (e) {}
       try { localBoards = savedData.localBoards || {}; } catch (e) {}
-      lang = (navigator.language || 'ru').startsWith('en') ? 'en' : 'ru';
-      if (savedData.lang) lang = savedData.lang;
+      // VK catalog requires Russian as the primary language; the player can switch in Settings
+      lang = savedData.lang || 'ru';
       return { platform, isMock, lang, pokiReady };
     }
 
@@ -246,8 +274,8 @@ const Platform = (() => {
         isMock = true;
       }
       try { localBoards = savedData.localBoards || {}; } catch (e) {}
-      lang = (navigator.language || 'ru').startsWith('en') ? 'en' : 'ru';
-      if (savedData.lang) lang = savedData.lang;
+      // VK catalog requires Russian as the primary language; the player can switch in Settings
+      lang = savedData.lang || 'ru';
       return { platform, isMock, lang, vkReady };
     }
 
@@ -266,7 +294,7 @@ const Platform = (() => {
     try {
       const env = await ysdk.getEnvironment();
       lang = (env.i18n?.lang || env.browser?.lang || 'ru').startsWith('en') ? 'en' : 'ru';
-    } catch (e) { lang = (navigator.language || 'ru').startsWith('en') ? 'en' : 'ru'; }
+    } catch (e) { lang = savedData.lang || 'ru'; }
 
     try {
       player = await ysdk.getPlayer();
@@ -282,7 +310,13 @@ const Platform = (() => {
   }
 
   function getPlatform() { return platform; }
-  function canPurchase() { return (platform === 'yandex' && !!payments) || platform === 'vk'; }
+  function canPurchase() {
+    // VK virtual goods require a server-side payment notification endpoint
+    // (VK sends a POST to your callback and expects an order confirmation).
+    // This build has no backend, so the store is disabled there instead of
+    // showing players a purchase flow that cannot complete.
+    return platform === 'yandex' && !!payments;
+  }
   function hasLeaderboards() { return platform === 'yandex' && !!leaderboards; }
 
   // --- persistence -------------------------------------------------------
@@ -550,6 +584,7 @@ const Platform = (() => {
     showInterstitial, showRewarded, setLang, getLang, isSoundBlocked, isMockMode,
     bindSystemEvents, gameplayStart, gameplayStop, isAdShowing,
     getPlatform, canPurchase, hasLeaderboards, pokiReady: () => pokiReady, vkReady: () => vkReady,
+    isRewardedAvailable,
     getSavedData, setSavedData, t, nm, LOC };
 })();
 

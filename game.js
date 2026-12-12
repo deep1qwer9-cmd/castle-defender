@@ -223,6 +223,9 @@ const COIN = '<span class="coin-icon" aria-hidden="true"></span>';
 const FREE_GEMS_AMOUNT = 15;
 const FREE_GEMS_COOLDOWN = 5 * 60 * 1000; // 5 minutes between free-gem ads
 
+// VK catalog requires a support channel: a community, an in-game page or an author page
+const SUPPORT_URL = 'https://vk.ru/id200010866059';
+
 // Fills every static <span class="ico" data-svg="name"> placeholder with inline SVG
 function hydrateIcons() {
   const nodes = document.querySelectorAll('[data-svg]');
@@ -611,6 +614,7 @@ function startWave() {
 
   btnStartWave.disabled = true;
   AudioEngine.sfxWaveStart();
+  updateWavePreview();
   updateHUD();
 }
 
@@ -660,6 +664,7 @@ function endWave() {
   if (S.wave % 5 === 0 && S.mode === 'normal') maybeInterstitial();
 
   btnStartWave.disabled = false;
+  updateWavePreview();
   updateHUD();
 }
 
@@ -926,6 +931,23 @@ function render() {
   ctx.translate(S.shakeX, S.shakeY);
 
   const gw = S.cellSize * S.cols, gh = S.cellSize * S.rows;
+
+  // soft light pool behind the board, cached per size
+  const key = gw + 'x' + gh;
+  if (!render._bg || render._bgKey !== key) {
+    const g = ctx.createRadialGradient(
+      canvas.width / 2, S.offY + gh / 2, Math.min(gw, gh) * 0.15,
+      canvas.width / 2, S.offY + gh / 2, Math.max(gw, gh) * 0.85
+    );
+    g.addColorStop(0, 'rgba(255,255,255,0.055)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.015)');
+    g.addColorStop(1, 'rgba(0,0,0,0.30)');
+    render._bg = g;
+    render._bgKey = key;
+  }
+  ctx.fillStyle = render._bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
   ctx.fillStyle = C.bg;
   ctx.fillRect(S.offX - 4, S.offY - 4, gw + 8, gh + 8);
 
@@ -1007,6 +1029,13 @@ function render() {
 function drawTower(t) {
   const st = stats(t);
   const base = S.cellSize * 0.3;
+
+  // contact shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(t.x, t.y + base * 0.72, base * 0.95, base * 0.40, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = st.color;
   ctx.beginPath(); ctx.arc(t.x, t.y, base, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; ctx.stroke();
@@ -1027,6 +1056,13 @@ function drawTower(t) {
 
 function drawEnemy(e) {
   const s = e.size;
+
+  // contact shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.26)';
+  ctx.beginPath();
+  ctx.ellipse(e.x, e.y + s * 0.75, s * 0.9, s * 0.38, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
   ctx.beginPath(); ctx.arc(e.x, e.y, s, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -1112,6 +1148,39 @@ function drawTutorial() {
   ctx.fillText(YandexSDK.getLang() === 'ru' ? 'Нажмите, чтобы пропустить' : 'Tap to skip', canvas.width / 2, canvas.height * 0.36);
 }
 
+// Shows what the next wave is made of, so the player can plan towers
+function updateWavePreview() {
+  const el = document.getElementById('wave-preview');
+  if (!el) return;
+
+  const ru = YandexSDK.getLang() === 'ru';
+  if (S.finished) { el.innerHTML = ''; return; }
+
+  const next = S.waveActive ? S.wave : S.wave + 1;
+  const def = waveDef(next);
+  if (!def || !def.groups) { el.innerHTML = ''; return; }
+
+  const counts = {};
+  def.groups.forEach((g) => { counts[g.enemy] = (counts[g.enemy] || 0) + g.count; });
+
+  let html = '<span class="wp-label">' + (S.waveActive
+    ? (ru ? 'идёт волна' : 'wave in progress')
+    : (ru ? 'следующая' : 'next')) + ' ' + next + '</span>';
+
+  const entries = Object.keys(counts).slice(0, 5);
+  entries.forEach((id) => {
+    const e = GameContent.ENEMIES[id];
+    if (!e) return;
+    const boss = !!e.isBoss;
+    html += '<span class="wp-item' + (boss ? ' wp-boss' : '') + '">' +
+      '<span class="wp-dot" style="background:' + e.color + '"></span>' +
+      counts[id] + '</span>';
+  });
+  if (Object.keys(counts).length > entries.length) html += '<span>+</span>';
+
+  el.innerHTML = html;
+}
+
 // ============ HUD ============
 function updateHUD() {
   livesEl.textContent = S.lives;
@@ -1156,6 +1225,7 @@ function startRun(mode) {
   showScreen('game');
   resizeCanvas();
   updateHUD();
+  updateWavePreview();
   buildTowerBar();
   AudioEngine.resume();
   if (!meta.soundOff) AudioEngine.startMusic();
@@ -1337,6 +1407,11 @@ function updateMenuStats() {
   setLabel('btn-leaderboard', T('leaderboard'));
   setLabel('btn-settings', T('settings'));
   setLabel('btn-iap-store', T('iapStore'));
+
+  // The crystal screen stays reachable everywhere: it also hosts the rewarded
+  // "free crystals" offer. Real-money packs inside are shown only when the
+  // platform actually supports payments.
+
   setLabel('btn-resume', T('resume'));
   setLabel('btn-restart', T('restart'));
   setLabel('btn-exit-menu', T('exitMenu'));
@@ -1344,7 +1419,7 @@ function updateMenuStats() {
   $('pause-title').textContent = T('pause');
 
   // Real-money purchases only exist where the platform provides a payments API (Yandex).
-  $('btn-iap-store').classList.toggle('hidden', !YandexSDK.canPurchase());
+  // store button is always available (free-crystal offer lives there too)
 }
 
 function updateSoundIcon() {
@@ -1628,10 +1703,26 @@ function showSettings() {
   h += '<div class="info"><div style="font-weight:600;font-size:13px">' + L('Звук', 'Sound') + '</div></div>';
   h += '<button class="buy-btn" id="set-sound">' + (meta.soundOff ? 'ON' : 'OFF') + '</button></div>';
 
-  h += '<div style="font-size:11px;color:#666;margin-top:14px">Castle Defender v2.0</div>';
+  // VK catalog requirement: the game must expose a support channel
+  h += '<div class="shop-item"><span class="ico-wrap">' + ic('exit') + '</span>';
+  h += '<div class="info"><div style="font-weight:600;font-size:13px">' + L('Поддержка', 'Support') + '</div>';
+  h += '<div style="font-size:11px;color:#999">' + SUPPORT_URL + '</div></div>';
+  h += '<button class="buy-btn" id="open-support">' + L('Открыть', 'Open') + '</button></div>';
+
+  h += '<div style="font-size:11px;color:#666;margin-top:14px">Castle Defender v2.1</div>';
   h += '<button id="close-ov" class="menu-btn" style="margin-top:12px">' + T('back') + '</button>';
   openOverlay(h);
   $('close-ov').onclick = closeOverlay;
+
+  $('open-support').onclick = () => {
+    try {
+      const w = window.open(SUPPORT_URL, '_blank', 'noopener');
+      if (!w) window.location.href = SUPPORT_URL;
+    } catch (e) {
+      try { window.location.href = SUPPORT_URL; } catch (e2) {}
+    }
+  };
+
   $('set-lang').onclick = () => {
     const nl = YandexSDK.getLang() === 'ru' ? 'en' : 'ru';
     YandexSDK.setLang(nl);
